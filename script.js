@@ -218,12 +218,12 @@ if (appointmentForm) {
                     appointmentForm.reset();
                     closeAppointmentModal();
                 } else {
-                    alert((data.error || 'Ошибка отправки') + '. Позвоните нам: +7 (977) 969-94-87');
+                    alert((data.error || 'Ошибка отправки') + '. Позвоните в контакт-центр: +7 (831) 280-50-07');
                 }
             });
         })
         .catch(function (e) {
-            alert('Не удалось отправить заявку. Позвоните нам: +7 (977) 969-94-87');
+            alert('Не удалось отправить заявку. Позвоните в контакт-центр: +7 (831) 280-50-07');
         })
         .finally(function () {
             if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = btnText; }
