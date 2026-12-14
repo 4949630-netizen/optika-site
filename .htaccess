@@ -1,9 +1,25 @@
 # Принудительный редирект на HTTPS
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # 301: явный запрос .../index.html по HTTP сразу на https://хост/.../
+    # одним переходом, с query string (UTM). Иначе ниже сработает общий
+    # редирект на HTTPS и останется лишний шаг через index.html.
+    RewriteCond %{THE_REQUEST} \s/(?:[^?\s]*/)?index\.html(?:[\s?]|$) [NC]
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https
+    RewriteRule ^(.*)index\.html$ https://%{HTTP_HOST}/$1 [R=301,L,QSA,NC]
+
     RewriteCond %{HTTPS} !=on
     RewriteCond %{HTTP:X-Forwarded-Proto} !https
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # 301 уже по HTTPS: /index.html и /любой/путь/index.html → каталог со слэшем.
+    # THE_REQUEST — строка запроса клиента. Внутренняя отдача DirectoryIndex
+    # (чистый адрес → файл index.html) её не меняет, поэтому / и /раздел/ остаются 200.
+    # В подстановке нет «?», Apache сохраняет исходный query string (UTM).
+    RewriteCond %{THE_REQUEST} \s/(?:[^?\s]*/)?index\.html(?:[\s?]|$) [NC]
+    RewriteRule ^(.*)index\.html$ /$1 [R=301,L,QSA,NC]
 </IfModule>
 
 # Разрешить выполнение PHP в этой папке (для send-form.php)
