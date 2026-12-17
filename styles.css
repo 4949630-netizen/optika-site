@@ -1585,7 +1585,8 @@ main > .catalog:first-child .section-description a:focus-visible {
     width: 2.5rem;
     height: 2.5rem;
 }
-.confidence-inner > .confidence-icon-img {
+.confidence-inner > .confidence-icon-img,
+.confidence-inner > picture > .confidence-icon-img {
     display: block;
     width: 2.5rem;
     height: 2.5rem;
@@ -4144,5 +4145,91 @@ html {
 
     .exam-step-num {
         margin-bottom: 0.25rem;
+    }
+}
+
+/* WebP <picture> не меняет раскладку: картинка по-прежнему заполняет свою ячейку */
+.logo picture,
+.product-image picture,
+.frames-gallery-item picture,
+.promo-card-link picture,
+.confidence-inner picture {
+    display: block;
+}
+
+.product-image picture,
+.frames-gallery-item picture {
+    width: 100%;
+    height: 100%;
+}
+
+.promo-card-link picture {
+    width: 100%;
+}
+
+/* Плейсхолдер карты: тот же блок, карта подгружается по клику или при прокрутке */
+.map-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 400px;
+    padding: 1.5rem;
+    text-align: center;
+    background: var(--bg-warm-strong);
+}
+
+.map-placeholder-address {
+    margin: 0;
+    max-width: 28rem;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--gray-900);
+}
+
+.map-placeholder-btn {
+    border: none;
+    cursor: pointer;
+    min-height: 48px;
+}
+
+.salons-map.is-map-loaded .map-placeholder {
+    display: none;
+}
+
+.salons-map:not(.is-map-loaded) > iframe,
+.salon-page .salons-map:not(.is-map-loaded) > iframe,
+.salons-map:not(.is-map-loaded) > .salons-map-fallback {
+    display: none !important;
+}
+
+@media (min-width: 768px) {
+    .salons-map .map-placeholder {
+        min-height: 520px;
+    }
+}
+
+.salon-page .map-placeholder,
+.salon-page .salons-map.is-map-loaded {
+    min-height: 320px;
+}
+
+@media (min-width: 768px) {
+    .salon-page .map-placeholder,
+    .salon-page .salons-map.is-map-loaded {
+        min-height: 420px;
+    }
+}
+
+/* После загрузки карта на главной сохраняет высоту бывшего iframe */
+.salons-layout > .salons-map.is-map-loaded {
+    min-height: 400px;
+}
+
+@media (min-width: 768px) {
+    .salons-layout > .salons-map.is-map-loaded {
+        min-height: 520px;
     }
 }
