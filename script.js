@@ -905,7 +905,10 @@ function initYandexSalonsMap(containerId, salons, center, zoom) {
         map.setCenter(center, zoom, { duration: 0 });
     }
     var parent = container.closest('.salons-map');
-    if (parent) parent.classList.add('salons-map-api-ready');
+    if (parent) {
+        parent.classList.add('salons-map-api-ready');
+        parent.classList.add('is-map-loaded');
+    }
     return map;
 }
 
@@ -931,83 +934,182 @@ function buildYandexMapWidgetAllSalonsUrl(lat, lon, zoom) {
 var salonsIframeDefaultSrc = buildYandexMapWidgetAllSalonsUrl(56.327, 44.006, 12);
 var salonsIframeMobileSrc = buildYandexMapWidgetAllSalonsUrl(56.295, 43.945, 10);
 
-var salonsIframeEarly = document.getElementById('salons-iframe-nnov');
-if (salonsIframeEarly) {
-    salonsIframeEarly.src = window.innerWidth < 768 ? salonsIframeMobileSrc : salonsIframeDefaultSrc;
-}
-
 var salonSelectEl = document.getElementById('salon-select-map');
 var salonCards = document.querySelectorAll('.salon-card');
 var salonsIframe = document.getElementById('salons-iframe-nnov');
-if (salonSelectEl && SALONS_NNOV) {
-    salonSelectEl.addEventListener('change', function () {
-        var val = this.value;
-        if (val === 'all' || val === '') {
-            if (salonsMapInstance) {
-                if (window.innerWidth < 768) {
-                    var bounds = salonsMapInstance.geoObjects.getBounds();
-                    if (bounds) {
-                        salonsMapInstance.setBounds(bounds, { checkZoomRange: true, zoomMargin: 80, duration: 300 });
-                    } else {
-                        salonsMapInstance.setCenter(SALONS_MAP_DEFAULT_LL, SALONS_MAP_DEFAULT_ZOOM, { duration: 300 });
-                    }
+var mapsBooted = false;
+var yandexApiFailed = false;
+var yandexKey = window.YANDEX_MAPS_API_KEY && window.YANDEX_MAPS_API_KEY !== 'ВАШ_КЛЮЧ_ЯНДЕКС_КАРТ' ? window.YANDEX_MAPS_API_KEY : '';
+
+function preferredHomeIframeSrc() {
+    return window.innerWidth < 768 ? salonsIframeMobileSrc : salonsIframeDefaultSrc;
+}
+
+function homeMapUsesApi() {
+    return !!(yandexKey && document.getElementById('salons-map-nnov') && !yandexApiFailed);
+}
+
+function markMapLoaded(node) {
+    var wrap = node && node.closest ? node.closest('.salons-map') : null;
+    if (wrap) wrap.classList.add('is-map-loaded');
+}
+
+// Карта (JS API и iframe-виджет) не грузится до клика «Показать карту» или прокрутки к блоку.
+function bootDeferredMaps() {
+    if (mapsBooted) return;
+    mapsBooted = true;
+    var homeApi = document.getElementById('salons-map-nnov');
+    document.querySelectorAll('iframe[data-map-src]').forEach(function (frame) {
+        if (homeMapUsesApi() && frame === salonsIframe) return;
+        if (!frame.getAttribute('src')) {
+            frame.src = frame.getAttribute('data-map-src');
+        }
+        markMapLoaded(frame);
+    });
+    if (homeMapUsesApi()) {
+        var s = document.createElement('script');
+        s.src = 'https://api-maps.yandex.ru/2.1/?apikey=' + yandexKey + '&lang=ru_RU';
+        s.async = true;
+        s.onload = function () {
+            if (typeof ymaps === 'undefined') {
+                yandexApiFailed = true;
+                if (salonsIframe && !salonsIframe.getAttribute('src')) {
+                    salonsIframe.src = preferredHomeIframeSrc();
+                }
+                markMapLoaded(salonsIframe || homeApi);
+                return;
+            }
+            initYandexMaps();
+        };
+        s.onerror = function () {
+            yandexApiFailed = true;
+            if (salonsIframe && !salonsIframe.getAttribute('src')) {
+                salonsIframe.src = preferredHomeIframeSrc();
+            }
+            markMapLoaded(salonsIframe || homeApi);
+        };
+        document.head.appendChild(s);
+    } else if (salonsIframe && !salonsIframe.getAttribute('src')) {
+        salonsIframe.src = salonsIframe.getAttribute('data-map-src') || preferredHomeIframeSrc();
+        markMapLoaded(salonsIframe);
+    }
+}
+
+function setHomeIframeSrc(url) {
+    if (!salonsIframe) return;
+    salonsIframe.setAttribute('data-map-src', url);
+    if (!homeMapUsesApi()) {
+        salonsIframe.src = url;
+        markMapLoaded(salonsIframe);
+    }
+}
+
+function applySalonMapSelection(val) {
+    if (val === 'all' || val === '') {
+        if (salonsMapInstance) {
+            if (window.innerWidth < 768) {
+                var bounds = salonsMapInstance.geoObjects.getBounds();
+                if (bounds) {
+                    salonsMapInstance.setBounds(bounds, { checkZoomRange: true, zoomMargin: 80, duration: 300 });
                 } else {
                     salonsMapInstance.setCenter(SALONS_MAP_DEFAULT_LL, SALONS_MAP_DEFAULT_ZOOM, { duration: 300 });
                 }
-            } else if (salonsIframe) {
-                salonsIframe.src = window.innerWidth < 768 ? salonsIframeMobileSrc : salonsIframeDefaultSrc;
+            } else {
+                salonsMapInstance.setCenter(SALONS_MAP_DEFAULT_LL, SALONS_MAP_DEFAULT_ZOOM, { duration: 300 });
             }
-        } else {
-            var idx = parseInt(val, 10);
-            if (idx >= 0 && idx < SALONS_NNOV.length) {
-                var s = SALONS_NNOV[idx];
-                if (salonsMapInstance) {
-                    salonsMapInstance.setCenter([s.lat, s.lon], 16, { duration: 300 });
-                } else if (salonsIframe) {
-                    salonsIframe.src = 'https://yandex.ru/map-widget/v1/?ll=' + s.lon + '%2C' + s.lat + '&z=16&pt=' + s.lon + '%2C' + s.lat + ',pm2rdm';
-                }
-                if (salonCards[idx]) {
-                    var card = salonCards[idx];
-                    var salonsSection = document.getElementById('salons');
-                    if (salonsSection) {
-                        salonsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }
-                    var listEl = document.querySelector('.salons-list');
-                    if (listEl && listEl.scrollHeight > listEl.clientHeight) {
-                        var delay = window.innerWidth >= 1024 ? 550 : 350;
-                        var scrollList = function () {
-                            requestAnimationFrame(function () {
-                                requestAnimationFrame(function () {
-                                    var listRect = listEl.getBoundingClientRect();
-                                    var cardRect = card.getBoundingClientRect();
-                                    var cardTopInList = cardRect.top - listRect.top + listEl.scrollTop;
-                                    var listH = listEl.clientHeight;
-                                    var cardH = card.offsetHeight;
-                                    var targetScroll = Math.max(0, cardTopInList - listH / 2 + cardH / 2);
-                                    listEl.scrollTo({ top: targetScroll, behavior: 'smooth' });
-                                });
-                            });
-                        };
-                        setTimeout(scrollList, delay);
-                    }
-                }
-            }
+        } else if (salonsIframe) {
+            setHomeIframeSrc(window.innerWidth < 768 ? salonsIframeMobileSrc : salonsIframeDefaultSrc);
         }
+        return;
+    }
+    var idx = parseInt(val, 10);
+    if (!(idx >= 0 && idx < SALONS_NNOV.length)) return;
+    var salon = SALONS_NNOV[idx];
+    if (salonsMapInstance) {
+        salonsMapInstance.setCenter([salon.lat, salon.lon], 16, { duration: 300 });
+    } else if (salonsIframe) {
+        setHomeIframeSrc('https://yandex.ru/map-widget/v1/?ll=' + salon.lon + '%2C' + salon.lat + '&z=16&pt=' + salon.lon + '%2C' + salon.lat + ',pm2rdm');
+    }
+    if (!salonCards[idx]) return;
+    var card = salonCards[idx];
+    var salonsSection = document.getElementById('salons');
+    if (salonsSection) {
+        salonsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    var listEl = document.querySelector('.salons-list');
+    if (listEl && listEl.scrollHeight > listEl.clientHeight) {
+        var delay = window.innerWidth >= 1024 ? 550 : 350;
+        setTimeout(function () {
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                    var listRect = listEl.getBoundingClientRect();
+                    var cardRect = card.getBoundingClientRect();
+                    var cardTopInList = cardRect.top - listRect.top + listEl.scrollTop;
+                    var listH = listEl.clientHeight;
+                    var cardH = card.offsetHeight;
+                    var targetScroll = Math.max(0, cardTopInList - listH / 2 + cardH / 2);
+                    listEl.scrollTo({ top: targetScroll, behavior: 'smooth' });
+                });
+            });
+        }, delay);
+    }
+}
+
+if (salonSelectEl && SALONS_NNOV) {
+    salonSelectEl.addEventListener('change', function () {
+        var val = this.value;
+        bootDeferredMaps();
+        if (salonsMapInstance || !homeMapUsesApi()) {
+            applySalonMapSelection(val);
+            return;
+        }
+        var tries = 0;
+        var timer = setInterval(function () {
+            tries += 1;
+            if (salonsMapInstance || !homeMapUsesApi() || tries > 40) {
+                clearInterval(timer);
+                applySalonMapSelection(val);
+            }
+        }, 100);
     });
 }
 
-var yandexKey = window.YANDEX_MAPS_API_KEY && window.YANDEX_MAPS_API_KEY !== 'ВАШ_КЛЮЧ_ЯНДЕКС_КАРТ' ? window.YANDEX_MAPS_API_KEY : '';
-if (yandexKey) {
-    var s = document.createElement('script');
-    s.src = 'https://api-maps.yandex.ru/2.1/?apikey=' + yandexKey + '&lang=ru_RU';
-    s.async = true;
-    s.onload = initYandexMaps;
-    s.onerror = function () {
-        var fb = document.getElementById('salons-iframe-nnov');
-        if (fb) fb.src = salonsIframeDefaultSrc;
-    };
-    document.head.appendChild(s);
-} else {
-    var fbNoKey = document.getElementById('salons-iframe-nnov');
-    if (fbNoKey) fbNoKey.src = salonsIframeDefaultSrc;
+function mapIsNearViewport(el) {
+    var rect = el.getBoundingClientRect();
+    return rect.top < window.innerHeight + 200 && rect.bottom > -200;
 }
+
+(function armDeferredMaps() {
+    document.querySelectorAll('[data-map-load]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            bootDeferredMaps();
+        });
+    });
+    var maps = document.querySelectorAll('.salons-map');
+    if (!maps.length) return;
+    var userMoved = false;
+    function onUserMove() {
+        userMoved = true;
+        var near = false;
+        maps.forEach(function (el) {
+            if (mapIsNearViewport(el)) near = true;
+        });
+        if (near) bootDeferredMaps();
+    }
+    window.addEventListener('wheel', onUserMove, { passive: true });
+    window.addEventListener('touchmove', onUserMove, { passive: true });
+    window.addEventListener('keydown', onUserMove);
+    if (window.IntersectionObserver) {
+        var io = new IntersectionObserver(function (entries) {
+            if (!userMoved) return;
+            entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                    bootDeferredMaps();
+                    io.disconnect();
+                }
+            });
+        }, { rootMargin: '200px 0px', threshold: 0.01 });
+        maps.forEach(function (el) { io.observe(el); });
+    }
+    if (window.location.hash === '#salons') bootDeferredMaps();
+})();
