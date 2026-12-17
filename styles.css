@@ -3906,6 +3906,34 @@ html {
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 
+.proverka-page .proverka-contact-phone {
+    margin: 0.875rem 0 0;
+    max-width: 100%;
+}
+
+.proverka-page .proverka-contact-phone a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 0.5rem 0.9rem;
+    background: #fff;
+    color: #ea580c;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.35;
+    text-decoration: none;
+    border-radius: 0.65rem;
+    border: 1px solid rgba(234, 88, 12, 0.35);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.proverka-page .proverka-contact-phone a:hover,
+.proverka-page .proverka-contact-phone a:focus-visible {
+    color: #c2410c;
+    background: #fff7ed;
+}
+
 .proverka-page .hero-buttons {
     margin-top: 1.25rem;
 }

@@ -162,10 +162,11 @@ document.querySelectorAll('.appointment-form').forEach(function (formEl) {
     }
 });
 
-// Form submission
-const appointmentForm = document.getElementById('appointmentForm');
-if (appointmentForm) {
-    appointmentForm.addEventListener('submit', (e) => {
+// Form submission — каждая форма записи (модальное окно и нижняя форма на странице).
+// Нижняя форма салона не имеет id, поэтому привязка только к #appointmentForm её пропускала
+// и браузер делал обычный POST на /send-form.php.
+document.querySelectorAll('.appointment-form').forEach(function (appointmentForm) {
+    appointmentForm.addEventListener('submit', function (e) {
         e.preventDefault();
 
         var submitBtn = appointmentForm.querySelector('button[type="submit"]');
@@ -175,16 +176,20 @@ if (appointmentForm) {
             submitBtn.innerHTML = 'Отправка…';
         }
 
+        function restoreBtn() {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = btnText;
+            }
+        }
+
         var phoneInput = appointmentForm.querySelector('input[name="phone"]');
         if (phoneInput) {
             var phoneCheck = validateRussianPhone(phoneInput.value);
             if (!phoneCheck.ok) {
                 alert(phoneCheck.message);
                 phoneInput.focus();
-                if (submitBtn) {
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = btnText;
-                }
+                restoreBtn();
                 return;
             }
             phoneInput.value = formatRussianPhoneDisplay(phoneCheck.digits);
@@ -204,7 +209,7 @@ if (appointmentForm) {
                 var data;
                 try {
                     data = text ? JSON.parse(text) : {};
-                } catch (e) {
+                } catch (err) {
                     if (!r.ok) {
                         alert('Ошибка ' + r.status + ': файл send-form.php не найден или ошибка на сервере. Проверьте, что send-form.php загружен в корень сайта.');
                         return;
@@ -214,6 +219,7 @@ if (appointmentForm) {
                 }
                 if (data.ok || data.success) {
                     metrikaGoal('form_popup_submit');
+                    metrikaGoal('forma_zapis');
                     alert('Спасибо за заявку! Мы свяжемся с вами в ближайшее время.');
                     appointmentForm.reset();
                     closeAppointmentModal();
@@ -222,14 +228,12 @@ if (appointmentForm) {
                 }
             });
         })
-        .catch(function (e) {
+        .catch(function () {
             alert('Не удалось отправить заявку. Позвоните в контакт-центр: +7 (831) 280-50-07');
         })
-        .finally(function () {
-            if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = btnText; }
-        });
+        .finally(restoreBtn);
     });
-}
+});
 
 // Set current year in footer
 const currentYearElement = document.getElementById('currentYear');
